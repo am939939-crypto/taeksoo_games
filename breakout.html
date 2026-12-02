@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>네온 브레이크아웃 (벽돌깨기)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #090d16;
+    color: #fff;
+    font-family: 'Malgun Gothic', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 12px;
+  }
+  .top-nav {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .back-portal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.88rem;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .back-portal-btn:hover { filter: brightness(1.12); }
+  .hud {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1e293b;
+    padding: 10px 16px;
+    border-radius: 10px 10px 0 0;
+    font-weight: 700;
+  }
+  canvas {
+    background: #0f172a;
+    border: 2px solid #334155;
+    max-width: 100%;
+    cursor: none;
+  }
+  .controls { margin-top: 12px; display: flex; gap: 10px; }
+  button {
+    background: #db2777;
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hint { color: #94a3b8; font-size: 0.85rem; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <div class="top-nav">
+    <a href="index.html" class="back-portal-btn">← 게임 목록으로 돌아가기</a>
+    <span style="font-weight:800;color:#f472b6;">🧱 네온 브레이크아웃</span>
+  </div>
+  <div class="hud">
+    <span>SCORE: <b id="score" style="color:#fbbf24;">0</b></span>
+    <span>STAGE: <b id="stage" style="color:#38bdf8;">1</b></span>
+    <span>LIFE: <b id="life" style="color:#f472b6;">3</b></span>
+  </div>
+  <canvas id="cv" width="560" height="460"></canvas>
+  <div class="controls">
+    <button onclick="initGame()">새 게임 시작</button>
+  </div>
+  <div class="hint">마우스 이동 또는 좌우 방향키(←/→)로 패들을 조종하세요!</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let paddle, balls, bricks, powerups, score, stage, life, over, keys = {};
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+cv.addEventListener('mousemove', e => {
+  const rect = cv.getBoundingClientRect();
+  const scaleX = cv.width / rect.width;
+  paddle.x = (e.clientX - rect.left) * scaleX - paddle.w / 2;
+});
+cv.addEventListener('touchmove', e => {
+  const rect = cv.getBoundingClientRect();
+  const scaleX = cv.width / rect.width;
+  paddle.x = (e.touches[0].clientX - rect.left) * scaleX - paddle.w / 2;
+  e.preventDefault();
+}, { passive: false });
+
+function initGame() {
+  score = 0; stage = 1; life = 3; over = false;
+  resetBallAndPaddle();
+  buildBricks();
+}
+
+function resetBallAndPaddle() {
+  paddle = { x: 225, y: 426, w: 110, h: 14 };
+  balls = [{ x: 280, y: 405, dx: 3.6, dy: -3.8, r: 7 }];
+  powerups = [];
+}
+
+function buildBricks() {
+  bricks = [];
+  const colors = ['#f43f5e', '#fb923c', '#facc15', '#34d399', '#38bdf8', '#a855f7'];
+  const rows = Math.min(4 + stage, 7);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < 8; c++) {
+      bricks.push({
+        x: 18 + c * 66,
+        y: 38 + r * 26,
+        w: 60,
+        h: 18,
+        color: colors[r % colors.length],
+        alive: true
+      });
+    }
+  }
+}
+
+function update() {
+  if (over) return;
+  if (keys['ArrowLeft']) paddle.x -= 7;
+  if (keys['ArrowRight']) paddle.x += 7;
+  paddle.x = Math.max(0, Math.min(cv.width - paddle.w, paddle.x));
+
+  balls.forEach(b => {
+    b.x += b.dx;
+    b.y += b.dy;
+    if (b.x - b.r < 0 || b.x + b.r > cv.width) b.dx *= -1;
+    if (b.y - b.r < 0) b.dy *= -1;
+
+    if (b.dy > 0 && b.y + b.r >= paddle.y && b.y - b.r <= paddle.y + paddle.h && b.x >= paddle.x && b.x <= paddle.x + paddle.w) {
+      const hit = (b.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+      const speed = Math.hypot(b.dx, b.dy);
+      b.dx = hit * speed * 0.85;
+      b.dy = -Math.sqrt(Math.max(4, speed * speed - b.dx * b.dx));
+    }
+
+    bricks.forEach(br => {
+      if (br.alive && b.x + b.r > br.x && b.x - b.r < br.x + br.w && b.y + b.r > br.y && b.y - b.r < br.y + br.h) {
+        br.alive = false;
+        b.dy *= -1;
+        score += 50;
+        if (Math.random() < 0.16) {
+          powerups.push({ x: br.x + br.w/2, y: br.y, type: Math.random() < 0.5 ? 'WIDE' : 'MULTI' });
+        }
+      }
+    });
+  });
+
+  balls = balls.filter(b => b.y - b.r < cv.height);
+  if (balls.length === 0) {
+    life--;
+    if (life <= 0) over = true;
+    else resetBallAndPaddle();
+  }
+
+  powerups.forEach(p => {
+    p.y += 2.8;
+    if (p.y >= paddle.y && p.y <= paddle.y + paddle.h && p.x >= paddle.x && p.x <= paddle.x + paddle.w) {
+      p.y = 999;
+      if (p.type === 'WIDE') paddle.w = Math.min(180, paddle.w + 35);
+      else if (balls.length < 4) {
+        const ref = balls[0];
+        balls.push({ x: ref.x, y: ref.y, dx: -ref.dx, dy: ref.dy, r: 7 });
+      }
+    }
+  });
+  powerups = powerups.filter(p => p.y < cv.height);
+
+  if (bricks.every(br => !br.alive)) {
+    stage++;
+    resetBallAndPaddle();
+    buildBricks();
+  }
+
+  document.getElementById('score').textContent = score;
+  document.getElementById('stage').textContent = stage;
+  document.getElementById('life').textContent = Math.max(0, life);
+}
+
+function draw() {
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  bricks.forEach(br => {
+    if (!br.alive) return;
+    ctx.fillStyle = br.color;
+    ctx.fillRect(br.x, br.y, br.w, br.h);
+  });
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+
+  ctx.fillStyle = '#fff';
+  balls.forEach(b => {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  powerups.forEach(p => {
+    ctx.fillStyle = p.type === 'WIDE' ? '#34d399' : '#fbbf24';
+    ctx.fillRect(p.x - 18, p.y - 8, 36, 16);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.type, p.x, p.y + 4);
+  });
+
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#f472b6';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', cv.width/2, 210);
+    ctx.fillStyle = '#fff';
+    ctx.font = '18px sans-serif';
+    ctx.fillText(`최종 점수: ${score}점`, cv.width/2, 250);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+initGame();
+loop();
+</script>
+</body>
+</html>

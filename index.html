@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미니 아케이드 & 보드게임 포털 (4종)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-hover: #334155;
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+    max-width: 720px;
+  }
+  header h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #38bdf8, #fbbf24, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 24px;
+    width: 100%;
+    max-width: 1160px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 18px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    position: relative;
+    overflow: hidden;
+  }
+  .card:hover {
+    transform: translateY(-6px);
+    border-color: var(--accent);
+    box-shadow: 0 18px 36px rgba(56, 189, 248, 0.2);
+  }
+  .badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--accent);
+    margin-bottom: 14px;
+    width: fit-content;
+  }
+  .badge.gold { background: rgba(251, 191, 36, 0.15); color: var(--gold); }
+  .badge.pink { background: rgba(244, 114, 182, 0.15); color: #f472b6; }
+  .badge.green { background: rgba(52, 211, 153, 0.15); color: #34d399; }
+  .icon {
+    font-size: 3rem;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    font-size: 1.35rem;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+  .card p {
+    font-size: 0.92rem;
+    color: var(--muted);
+    line-height: 1.55;
+    margin-bottom: 22px;
+    flex-grow: 1;
+  }
+  .btn {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    color: #fff;
+    font-weight: 700;
+    padding: 12px 16px;
+    border-radius: 12px;
+    transition: filter 0.2s, transform 0.15s;
+  }
+  .btn:hover {
+    filter: brightness(1.12);
+    transform: scale(1.02);
+  }
+  .btn.gold { background: linear-gradient(135deg, #d97706, #b45309); }
+  .btn.pink { background: linear-gradient(135deg, #db2777, #9333ea); }
+  .btn.green { background: linear-gradient(135deg, #059669, #0d9488); }
+  footer {
+    margin-top: 48px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🕹️ 웹 게임 아케이드 포털</h1>
+    <p>별도 설치 없이 브라우저에서 바로 즐길 수 있는 4가지 클래식·보드 게임 모음입니다.<br>원하는 게임을 선택해 플레이하세요!</p>
+  </header>
+
+  <main class="grid">
+    <article class="card">
+      <div>
+        <span class="badge gold">3인 AI 대전 · 전통 화투</span>
+        <div class="icon">🎴</div>
+        <h2>3인 고스톱 (실제 화투 도안)</h2>
+        <p>48장 실제 전통 화투패 도안과 광·고도리·홍단·청단·초단·쌍피·폭탄·흔들기·고/스톱 배수 정산까지 완벽 구현된 3인 AI 대전 고스톱입니다.</p>
+      </div>
+      <a href="gostop.html" class="btn gold">게임 실행하기 →</a>
+    </article>
+
+    <article class="card">
+      <div>
+        <span class="badge">레트로 아케이드 슈팅</span>
+        <div class="icon">🚀</div>
+        <h2>갤러그 스페이스 슈터</h2>
+        <p>편대 비행, 듀얼 파이터 합체, 파워업 아이템, 스테이지 보스전과 레트로 8비트 효과음이 어우러진 우주 슈팅 게임입니다.</p>
+      </div>
+      <a href="galaga.html" class="btn">게임 실행하기 →</a>
+    </article>
+
+    <article class="card">
+      <div>
+        <span class="badge pink">클래식 벽돌깨기</span>
+        <div class="icon">🧱</div>
+        <h2>네온 브레이크아웃</h2>
+        <p>멀티볼, 레이저 패들, 와이드 패들 아이템과 다단계 스테이지가 준비된 경쾌한 아케이드 벽돌깨기 게임입니다.</p>
+      </div>
+      <a href="breakout.html" class="btn pink">게임 실행하기 →</a>
+    </article>
+
+    <article class="card">
+      <div>
+        <span class="badge green">퍼즐 · 두뇌 아케이드</span>
+        <div class="icon">🧩</div>
+        <h2>클래식 블록 테트리스</h2>
+        <p>7종 테트로미노 블록 회전, 홀드(Hold), 고스트 가이드, 콤보 라인 클리어와 레벨 속도 상승을 지원하는 퍼즐 게임입니다.</p>
+      </div>
+      <a href="tetris.html" class="btn green">게임 실행하기 →</a>
+    </article>
+  </main>
+
+  <footer>
+    모든 게임은 순수 HTML5 / CSS3 / JavaScript 단일 파일로 제작되어 정적 웹서버에 바로 배포할 수 있습니다.
+  </footer>
+</body>
+</html>

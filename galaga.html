@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>갤러그 스페이스 슈터</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #050811;
+    color: #fff;
+    font-family: 'Malgun Gothic', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 12px;
+  }
+  .top-nav {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .back-portal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.88rem;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .back-portal-btn:hover { filter: brightness(1.12); }
+  .hud {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 10px 10px 0 0;
+    font-weight: 700;
+  }
+  canvas {
+    background: #000;
+    border: 2px solid #1e293b;
+    max-width: 100%;
+    display: block;
+  }
+  .controls {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hint { color: #94a3b8; font-size: 0.85rem; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="top-nav">
+    <a href="index.html" class="back-portal-btn">← 게임 목록으로 돌아가기</a>
+    <span style="font-weight:800;color:#38bdf8;">🚀 갤러그 슈터</span>
+  </div>
+  <div class="hud">
+    <span>SCORE: <b id="score" style="color:#fbbf24;">0</b></span>
+    <span>STAGE: <b id="stage" style="color:#38bdf8;">1</b></span>
+    <span>LIFE: <b id="life" style="color:#f87171;">3</b></span>
+  </div>
+  <canvas id="game" width="480" height="600"></canvas>
+  <div class="controls">
+    <button onclick="resetGame()">새 게임 시작</button>
+    <button onmousedown="keys['ArrowLeft']=true" onmouseup="keys['ArrowLeft']=false" ontouchstart="keys['ArrowLeft']=true" ontouchend="keys['ArrowLeft']=false">◀ 좌</button>
+    <button onmousedown="keys['Space']=true" onmouseup="keys['Space']=false" ontouchstart="keys['Space']=true" ontouchend="keys['Space']=false">🔥 발사</button>
+    <button onmousedown="keys['ArrowRight']=true" onmouseup="keys['ArrowRight']=false" ontouchstart="keys['ArrowRight']=true" ontouchend="keys['ArrowRight']=false">우 ▶</button>
+  </div>
+  <div class="hint">방향키(←/→) 이동 · 스페이스바 발사 · 파란 캡슐 획득 시 듀얼 레이저!</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; if(['Space','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); });
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+let player, bullets, enemyBullets, enemies, items, stars, score, stage, life, frame, gameOver;
+
+function resetGame() {
+  player = { x: 240, y: 545, w: 34, h: 32, dual: false, cd: 0, inv: 60 };
+  bullets = [];
+  enemyBullets = [];
+  items = [];
+  score = 0;
+  stage = 1;
+  life = 3;
+  frame = 0;
+  gameOver = false;
+  stars = Array.from({length: 60}, () => ({ x: Math.random()*480, y: Math.random()*600, s: 1 + Math.random()*2 }));
+  spawnWave();
+}
+
+function spawnWave() {
+  enemies = [];
+  const rows = Math.min(4 + Math.floor(stage/2), 6);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < 8; c++) {
+      enemies.push({
+        baseX: 65 + c * 50,
+        baseY: 70 + r * 42,
+        x: 65 + c * 50,
+        y: 70 + r * 42,
+        hp: r === 0 ? 2 : 1,
+        type: r === 0 ? 'boss' : r === 1 ? 'mid' : 'bee',
+        dive: false,
+        vx: 0,
+        vy: 0
+      });
+    }
+  }
+}
+
+function update() {
+  frame++;
+  stars.forEach(st => { st.y += st.s; if (st.y > 600) { st.y = 0; st.x = Math.random()*480; } });
+
+  if (gameOver) return;
+
+  if (player.inv > 0) player.inv--;
+  if (keys['ArrowLeft'] && player.x > 24) player.x -= 5;
+  if (keys['ArrowRight'] && player.x < 456) player.x += 5;
+  if (player.cd > 0) player.cd--;
+  if (keys['Space'] && player.cd === 0) {
+    if (player.dual) {
+      bullets.push({ x: player.x - 10, y: player.y - 16 });
+      bullets.push({ x: player.x + 10, y: player.y - 16 });
+    } else {
+      bullets.push({ x: player.x, y: player.y - 18 });
+    }
+    player.cd = 12;
+  }
+
+  bullets.forEach(b => b.y -= 9);
+  bullets = bullets.filter(b => b.y > -10);
+
+  enemyBullets.forEach(b => { b.x += b.vx; b.y += b.vy; });
+  enemyBullets = enemyBullets.filter(b => b.y < 610 && b.x > -10 && b.x < 490);
+
+  items.forEach(it => it.y += 2.6);
+  items = items.filter(it => it.y < 610);
+
+  const sway = Math.sin(frame * 0.03) * 28;
+  enemies.forEach(e => {
+    if (!e.dive) {
+      e.x = e.baseX + sway;
+      e.y = e.baseY + Math.cos(frame * 0.05 + e.baseX) * 4;
+      if (Math.random() < 0.0009 * stage) {
+        e.dive = true;
+        e.vx = (player.x - e.x) / 95;
+        e.vy = 3.2 + stage * 0.25;
+      }
+    } else {
+      e.x += e.vx;
+      e.y += e.vy;
+      if (Math.random() < 0.02) {
+        enemyBullets.push({ x: e.x, y: e.y + 10, vx: (player.x - e.x)/140, vy: 4.2 });
+      }
+      if (e.y > 620) { e.dive = false; e.y = -20; }
+    }
+  });
+
+  bullets.forEach(b => {
+    enemies.forEach(e => {
+      if (!b.dead && e.hp > 0 && Math.abs(b.x - e.x) < 18 && Math.abs(b.y - e.y) < 16) {
+        b.dead = true;
+        e.hp--;
+        if (e.hp <= 0) {
+          score += e.type === 'boss' ? 300 : e.type === 'mid' ? 150 : 100;
+          if (Math.random() < 0.14) items.push({ x: e.x, y: e.y });
+        }
+      }
+    });
+  });
+  bullets = bullets.filter(b => !b.dead);
+  enemies = enemies.filter(e => e.hp > 0);
+
+  items.forEach(it => {
+    if (Math.abs(it.x - player.x) < 24 && Math.abs(it.y - player.y) < 24) {
+      it.y = 999;
+      player.dual = true;
+      score += 200;
+    }
+  });
+
+  if (player.inv === 0) {
+    const hitBullet = enemyBullets.some(b => Math.abs(b.x - player.x) < 14 && Math.abs(b.y - player.y) < 16);
+    const hitEnemy = enemies.some(e => Math.abs(e.x - player.x) < 20 && Math.abs(e.y - player.y) < 20);
+    if (hitBullet || hitEnemy) {
+      life--;
+      player.dual = false;
+      player.inv = 90;
+      enemyBullets = [];
+      if (life <= 0) gameOver = true;
+    }
+  }
+
+  if (enemies.length === 0) {
+    stage++;
+    spawnWave();
+  }
+
+  document.getElementById('score').textContent = score;
+  document.getElementById('stage').textContent = stage;
+  document.getElementById('life').textContent = Math.max(0, life);
+}
+
+function draw() {
+  ctx.fillStyle = '#030712';
+  ctx.fillRect(0, 0, 480, 600);
+
+  ctx.fillStyle = '#94a3b8';
+  stars.forEach(st => ctx.fillRect(st.x, st.y, st.s, st.s));
+
+  if (player.inv % 8 < 5) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y - 18);
+    ctx.lineTo(player.x - 16, player.y + 14);
+    ctx.lineTo(player.x + 16, player.y + 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(player.x - 4, player.y - 4, 8, 14);
+    if (player.dual) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(player.x - 15, player.y - 4, 4, 14);
+      ctx.fillRect(player.x + 11, player.y - 4, 4, 14);
+    }
+  }
+
+  ctx.fillStyle = '#fbbf24';
+  bullets.forEach(b => ctx.fillRect(b.x - 2, b.y - 8, 4, 12));
+
+  ctx.fillStyle = '#f43f5e';
+  enemyBullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill(); });
+
+  items.forEach(it => {
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(it.x, it.y, 10, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('W', it.x, it.y + 4);
+  });
+
+  enemies.forEach(e => {
+    ctx.fillStyle = e.type === 'boss' ? (e.hp > 1 ? '#10b981' : '#3b82f6') : e.type === 'mid' ? '#f43f5e' : '#facc15';
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, 13, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.fillRect(e.x - 6, e.y - 3, 4, 4);
+    ctx.fillRect(e.x + 2, e.y - 3, 4, 4);
+  });
+
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillRect(0, 0, 480, 600);
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', 240, 280);
+    ctx.fillStyle = '#fff';
+    ctx.font = '18px sans-serif';
+    ctx.fillText(`최종 점수: ${score}점`, 240, 320);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+resetGame();
+loop();
+</script>
+</body>
+</html>
