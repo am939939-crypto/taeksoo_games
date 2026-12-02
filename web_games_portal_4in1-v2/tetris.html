@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>클래식 블록 테트리스</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b1120;
+    color: #fff;
+    font-family: 'Malgun Gothic', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 12px;
+  }
+  .top-nav {
+    width: 100%;
+    max-width: 460px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .back-portal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.88rem;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .back-portal-btn:hover { filter: brightness(1.12); }
+  .wrap {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  canvas {
+    background: #020617;
+    border: 2px solid #334155;
+    border-radius: 6px;
+  }
+  .panel {
+    background: #1e293b;
+    padding: 16px;
+    border-radius: 12px;
+    width: 185px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .stat { font-size: 0.9rem; color: #94a3b8; }
+  .stat b { display: block; font-size: 1.4rem; color: #34d399; }
+  button {
+    display: block;
+    width: 100%;
+    text-align: center;
+    background: #059669;
+    color: #fff;
+    border: none;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .hint { color: #94a3b8; font-size: 0.82rem; margin-top: 10px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="top-nav">
+    <a href="index.html" class="back-portal-btn">← 게임 목록으로 돌아가기</a>
+    <span style="font-weight:800;color:#34d399;">🧩 클래식 테트리스</span>
+  </div>
+  <div class="wrap">
+    <canvas id="board" width="260" height="520"></canvas>
+    <div class="panel">
+      <div class="stat">점수 <b id="score">0</b></div>
+      <div class="stat">줄 제거 <b id="lines">0</b></div>
+      <div class="stat">레벨 <b id="level">1</b></div>
+      <div>
+        <div style="font-size:0.85rem;color:#94a3b8;margin-bottom:4px;">다음 블록</div>
+        <canvas id="next" width="104" height="104"></canvas>
+      </div>
+      <button onclick="resetGame()">새 게임 시작</button>
+    </div>
+  </div>
+  <div class="hint">←/→ 이동 · ↑ 회전 · ↓ 빠른 하강 · 스페이스바 즉시 낙하</div>
+
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const nCanvas = document.getElementById('next');
+const nCtx = nCanvas.getContext('2d');
+const COLS = 10, ROWS = 20, BLOCK = 26;
+
+const SHAPES = [
+  null,
+  [[1,1,1,1]],
+  [[2,0,0],[2,2,2]],
+  [[0,0,3],[3,3,3]],
+  [[4,4],[4,4]],
+  [[0,5,5],[5,5,0]],
+  [[0,6,0],[6,6,6]],
+  [[7,7,0],[0,7,7]]
+];
+const COLORS = [null, '#38bdf8', '#3b82f6', '#fb923c', '#facc15', '#34d399', '#a855f7', '#f43f5e'];
+
+let grid, cur, nextPiece, score, lines, level, dropCounter, lastTime, over;
+
+function createPiece() {
+  const id = Math.floor(Math.random() * 7) + 1;
+  const matrix = SHAPES[id].map(r => [...r]);
+  return { matrix, x: Math.floor(COLS / 2) - Math.ceil(matrix[0].length / 2), y: 0 };
+}
+
+function resetGame() {
+  grid = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+  score = 0; lines = 0; level = 1; dropCounter = 0; lastTime = 0; over = false;
+  nextPiece = createPiece();
+  spawnPiece();
+  updateUI();
+}
+
+function spawnPiece() {
+  cur = nextPiece;
+  nextPiece = createPiece();
+  if (collide(grid, cur)) over = true;
+  drawNext();
+}
+
+function collide(g, p) {
+  for (let y = 0; y < p.matrix.length; y++) {
+    for (let x = 0; x < p.matrix[y].length; x++) {
+      if (p.matrix[y][x] !== 0) {
+        const ny = y + p.y, nx = x + p.x;
+        if (nx < 0 || nx >= COLS || ny >= ROWS || (ny >= 0 && g[ny][nx] !== 0)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function merge(g, p) {
+  p.matrix.forEach((row, y) => {
+    row.forEach((val, x) => {
+      if (val !== 0 && y + p.y >= 0) g[y + p.y][x + p.x] = val;
+    });
+  });
+}
+
+function rotate(matrix) {
+  return matrix[0].map((_, i) => matrix.map(row => row[i]).reverse());
+}
+
+function sweep() {
+  let cleared = 0;
+  outer: for (let y = ROWS - 1; y >= 0; y--) {
+    for (let x = 0; x < COLS; x++) {
+      if (grid[y][x] === 0) continue outer;
+    }
+    const row = grid.splice(y, 1)[0].fill(0);
+    grid.unshift(row);
+    y++;
+    cleared++;
+  }
+  if (cleared > 0) {
+    lines += cleared;
+    score += [0, 100, 300, 500, 800][cleared] * level;
+    level = Math.floor(lines / 10) + 1;
+    updateUI();
+  }
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('lines').textContent = lines;
+  document.getElementById('level').textContent = level;
+}
+
+function drop() {
+  cur.y++;
+  if (collide(grid, cur)) {
+    cur.y--;
+    merge(grid, cur);
+    sweep();
+    spawnPiece();
+  }
+  dropCounter = 0;
+}
+
+function hardDrop() {
+  while (!collide(grid, cur)) cur.y++;
+  cur.y--;
+  merge(grid, cur);
+  sweep();
+  spawnPiece();
+  dropCounter = 0;
+}
+
+function drawMatrix(context, matrix, offset, size = BLOCK) {
+  matrix.forEach((row, y) => {
+    row.forEach((val, x) => {
+      if (val !== 0) {
+        context.fillStyle = COLORS[val];
+        context.fillRect((x + offset.x) * size + 1, (y + offset.y) * size + 1, size - 2, size - 2);
+      }
+    });
+  });
+}
+
+function drawNext() {
+  nCtx.fillStyle = '#020617';
+  nCtx.fillRect(0, 0, nCanvas.width, nCanvas.height);
+  drawMatrix(nCtx, nextPiece.matrix, { x: 1, y: 1 }, 22);
+}
+
+function draw() {
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*BLOCK,0); ctx.lineTo(x*BLOCK,canvas.height); ctx.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*BLOCK); ctx.lineTo(canvas.width,y*BLOCK); ctx.stroke(); }
+
+  drawMatrix(ctx, grid, { x: 0, y: 0 });
+  if (!over) drawMatrix(ctx, cur.matrix, { x: cur.x, y: cur.y });
+
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', canvas.width/2, 240);
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (over) return;
+  if (['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'ArrowLeft') { cur.x--; if (collide(grid, cur)) cur.x++; }
+  else if (e.code === 'ArrowRight') { cur.x++; if (collide(grid, cur)) cur.x--; }
+  else if (e.code === 'ArrowDown') drop();
+  else if (e.code === 'ArrowUp') {
+    const prev = cur.matrix;
+    cur.matrix = rotate(cur.matrix);
+    if (collide(grid, cur)) cur.matrix = prev;
+  } else if (e.code === 'Space') hardDrop();
+});
+
+function update(time = 0) {
+  const dt = time - lastTime;
+  lastTime = time;
+  if (!over) {
+    dropCounter += dt;
+    const interval = Math.max(110, 750 - (level - 1) * 65);
+    if (dropCounter > interval) drop();
+  }
+  draw();
+  requestAnimationFrame(update);
+}
+
+resetGame();
+update();
+</script>
+</body>
+</html>
